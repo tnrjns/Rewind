@@ -172,17 +172,17 @@ def avf_screen_input(ffmpeg, monitor_idx):
 def take_screenshot(ffmpeg, monitor_idx, out_path, cursor=True):
     """Grab one frame of a monitor with DXGI desktop duplication (works over games)."""
     jpg = out_path.lower().endswith((".jpg", ".jpeg"))
-    fmt = ["-q:v", "2"] if jpg else ["-compression_level", "3"]
+    fmt = ["-q:v", "2"] if jpg else ["-compression_level", "1"]
     pix = "yuvj444p" if jpg else "rgb24"
     if TEST_MODE:
         src = ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30"]
         vf = f"format={pix}"
     elif IS_MAC:
-        src = ["-f", "avfoundation", "-capture_cursor", "1" if cursor else "0", "-framerate", "30",
+        src = ["-f", "avfoundation", "-capture_cursor", "1" if cursor else "0", "-framerate", "120",
                "-pixel_format", "bgr0", "-i", avf_screen_input(ffmpeg, monitor_idx)]
         vf = f"format={pix}"
     else:
-        src = ["-f", "lavfi", "-i", f"ddagrab=output_idx={monitor_idx}:framerate=30:draw_mouse={1 if cursor else 0}"]
+        src = ["-f", "lavfi", "-i", f"ddagrab=output_idx={monitor_idx}:framerate=240:draw_mouse={1 if cursor else 0}"]
         vf = f"hwdownload,format=bgra,format={pix}"
     r = run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *src, "-frames:v", "1", "-vf", vf, *fmt,
              out_path], timeout=15)

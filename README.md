@@ -86,19 +86,19 @@ Rust](#rewriting-the-core-in-rust).
 - **Clip length:** 15–60 seconds, in 5-second steps (slider or quick chips)
 - **Bitrate:** 5–150 Mbps (slider or presets), with an estimate of the file size
 - **Encoder:** the graphics chip does the work, found on its own: NVIDIA NVENC, AMD AMF or Intel Quick Sync on Windows, Apple VideoToolbox on Mac. If none works, it uses the CPU (x264).
-- **Codec:** H.264 or HEVC. Frame rate: 30, 60, 120 or 144. Resolution: native, 1440p, 1080p or 720p. Pick a monitor if you have more than one.
+- **Codec:** H.264 or HEVC. Frame rate: 30, 60, 120, 144 or 240 fps where the display and encoder support it. Resolution: native, 1440p, 1080p or 720p. Pick a monitor if you have more than one.
 - **Audio:** the sound your computer plays, plus your microphone if you want it, with a volume control for each
-- **Full recordings:** open the **Recording** page for a live preview of the selected monitor and start/stop controls, or press the record hotkey. Rewind saves an MP4 with desktop audio and optional microphone audio, then resumes Instant Replay if it was on before. The preview is a desktop thumbnail and may not show exclusive-fullscreen content.
+- **Full recordings:** open the **Capture** page for a 10 fps live preview of the selected monitor and start/stop controls, or press the record hotkey. Rewind saves an MP4 with desktop audio and optional microphone audio, then resumes Instant Replay if it was on before. The preview is a desktop thumbnail and may not show exclusive-fullscreen content.
 - **Trim:** right-click a clip on the Clips page and pick Trim. The cut is saved as a new file and the original stays.
-- **Copy after save:** turn on "Copy each clip when it saves" on the Replay page and every new clip lands on your clipboard, ready to paste into Discord.
+- **Copy after save:** turn on "Copy each clip when it saves" on the Capture page and every new clip lands on your clipboard, ready to paste into Discord.
 - **Updates:** Rewind checks for a new version when it opens. From 1.3.0 on, General → Update installs it and reopens Rewind.
 - **Clip sound:** chime, pop, blip or your own .wav, with adjustable volume
-- **Screenshots:** press the screenshot hotkey, or use the button on Home or in the tray / menu bar menu. They're saved as PNG or JPG in the same folder as your clips, with a shutter sound and a neutral "Screenshot" badge. They work over games because they use the same capture method as the recorder.
+- **Screenshots:** press the screenshot hotkey, or use the button on Home or in the tray / menu bar menu. They're saved as PNG or JPG in the same folder as your clips, with a shutter sound and a neutral "Screenshot" badge. PNG remains lossless; its faster compression may make files larger. They work over games because they use the same capture method as the recorder.
 - **Status icon:** a small pill tucked into the bottom-right corner by default. It says whether Rewind is ON or OFF. It changes to a green "Clip saved" when a clip lands. Clicks pass through it, it never takes focus, and it's hidden from screen capture, so it never shows up in your clips.
 - **Clips page:** thumbnails of your clips and screenshots, with filters for All, Clips and Screenshots. Double-click one to play it. Right-click to copy it (you can paste the file straight into Discord), rename it or delete it.
 - **Tray / menu bar icon:** closing the window keeps Rewind running in the background. It can also start when you log in.
 
-Clips and screenshots are saved to `Videos\Rewind` on Windows and `Movies/Rewind` on macOS. You can change the folder on the Replay page.
+Clips and screenshots are saved to `Videos\Rewind` on Windows and `Movies/Rewind` on macOS. You can change the folder on the Capture page.
 
 ## Rewriting the core in Rust
 
@@ -186,9 +186,9 @@ Run `build_installer.bat` on a Windows build machine with Python 3.10+ and Inno 
 ## Troubleshooting
 - **"FFmpeg wasn't found" (Windows):** run `install.bat` again, or put `ffmpeg.exe` in `Rewind\ffmpeg\bin\`.
 - **Rewind can't record on a Mac:** turn Rewind on in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen it.
-- **Recording fails or looks choppy:** on the Replay page, change **Encoder** from Automatic to another option. The data folder (General → Open data folder) has `ffmpeg.log` with details.
+- **Recording fails or looks choppy:** on the Capture page, change **Encoder** from Automatic to another option. The data folder (General → Open data folder) has `ffmpeg.log` with details.
 - **You can't see the status icon in a game:** games in exclusive fullscreen draw over everything. Switch the game to *Borderless* or *Windowed fullscreen*.
-- **Audio is slightly out of sync:** nudge **Audio sync offset** on the Replay page. Positive values fix sound that comes too early.
+- **Audio is slightly out of sync:** nudge **Audio sync offset** on the Capture page. Positive values fix sound that comes too early.
 
 ## License
 Rewind is licensed under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE.md). Copyright 2026 Tanner Jensen and Colin Jaxon.

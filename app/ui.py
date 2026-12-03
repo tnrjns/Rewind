@@ -16,7 +16,7 @@ from .settings import APP_VERSION, DEFAULT_HOTKEYS, IS_MAC, data_dir
 from .widgets import (steady_width, Card, ChipGroup, ClipCard, HotkeyEdit, LiveDot, SliderControl, ToggleSwitch, make_combo,
                       rounded_pixmap, set_combo)
 
-NAV = [("home", "Home", ""), ("replay", "Replay", ""), ("recording", "Recording", "●"),
+NAV = [("home", "Home", ""), ("capture", "Capture", ""),
        ("hotkeys", "Hotkeys", ""), ("sound", "Sound", ""), ("overlay", "Overlay", ""),
        ("clips", "Clips", ""), ("general", "General", "")]
 
@@ -200,7 +200,7 @@ class HomePage(Page):
         quick.add_row("Clip length", "How far back each clip reaches", self.len_chips)
         self.rate_chips = ChipGroup([(10, "10"), (25, "25"), (50, "50"), (100, "100 Mbps")])
         self.rate_chips.selected.connect(lambda v: ctrl.set("bitrate_mbps", v))
-        quick.add_row("Bitrate", "Fine-tune anywhere from 5–150 Mbps on the Replay page", self.rate_chips)
+        quick.add_row("Bitrate", "Fine-tune anywhere from 5–150 Mbps on the Capture page", self.rate_chips)
         self.v.addWidget(quick)
 
         rc = Card("Recent clips & screenshots")
@@ -324,10 +324,21 @@ class HomePage(Page):
 
 
 
-class RecordingPage(Page):
+
+# =================================================================== Capture
+class CapturePage(Page):
     def __init__(self, ctrl):
-        super().__init__("Recording", "Screen capture with a live monitor preview.")
+        super().__init__("Capture", "Instant Replay, full recordings and capture quality. "
+                                    "Some changes restart the replay buffer.")
         self.ctrl = ctrl
+        s = ctrl.settings
+        self.capture_note = QLabel("Full recording is active. Encoder, quality, monitor and audio-source changes "
+                                   "apply after it stops; the save folder applies when the file is saved.")
+        self.capture_note.setObjectName("RowSub")
+        self.capture_note.setWordWrap(True)
+        self.v.addWidget(self.capture_note)
+        ctrl.state_changed.connect(self._refresh_capture_note)
+        self._refresh_capture_note(ctrl.recorder.state)
         head = QHBoxLayout()
         self.status = QLabel("READY")
         self.status.setObjectName("CardTitle")
@@ -355,67 +366,9 @@ class RecordingPage(Page):
         self.detail.setObjectName("Muted")
         controls.addWidget(self.detail, 1)
         self.v.addLayout(controls)
-        self.finish()
-
-        self._timer = QTimer(self, interval=250)
-        self._timer.timeout.connect(self._refresh_preview)
         ctrl.state_changed.connect(self._on_state)
         self._on_state(ctrl.recorder.state)
 
-    def showEvent(self, event):
-        super().showEvent(event)
-        self._refresh_preview()
-        self._timer.start()
-
-    def hideEvent(self, event):
-        self._timer.stop()
-        super().hideEvent(event)
-
-    def _refresh_preview(self):
-        self._update_elapsed()
-        monitors = self.ctrl.recorder.monitors
-        monitor_index = self.ctrl.settings.monitor
-        screens = QGuiApplication.screens()
-        if not screens or not monitors:
-            self.preview.setText("No display is available for preview.")
-            return
-        index = min(max(monitor_index, 0), min(len(screens), len(monitors)) - 1)
-        pixmap = screens[index].grabWindow(0)
-        if pixmap.isNull():
-            self.preview.setText("Screen preview is unavailable.")
-            return
-        self.preview.setPixmap(pixmap.scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
-
-    def _on_state(self, state):
-        recorder = self.ctrl.recorder
-        recording = recorder.mode == "recording"
-        self.status.setText("RECORDING" if recording and state == "on" else
-                            "STARTING" if recording and state == "starting" else
-                            "SAVING" if state == "saving" else "READY")
-        self.record_btn.setEnabled(state != "saving")
-        self.record_btn.setText("Stop recording" if recording else "Start recording")
-        self.detail.setText(recorder.pipeline if recording else "Preview follows the selected monitor in Replay settings.")
-
-    def _update_elapsed(self):
-        recorder = self.ctrl.recorder
-        elapsed = max(0, int(recorder.buffered_seconds())) if recorder.mode == "recording" else 0
-        self.elapsed.setText(f"{elapsed // 60:02d}:{elapsed % 60:02d}")
-
-
-# =================================================================== Replay
-class ReplayPage(Page):
-    def __init__(self, ctrl):
-        super().__init__("Replay", "How much gets kept and how good it looks. Changes apply instantly "
-                                   "(the buffer restarts if the capture settings change).")
-        self.ctrl = ctrl
-        s = ctrl.settings
-        self.capture_note = QLabel("Full recording is active. Encoder, quality, monitor and audio-source changes "
-                                   "apply after it stops; the save folder applies when the file is saved.")
-        self.capture_note.setObjectName("RowSub")
-        self.capture_note.setWordWrap(True)
-        self.v.addWidget(self.capture_note)
-        ctrl.state_changed.connect(self._refresh_capture_note)
-        self._refresh_capture_note(ctrl.recorder.state)
         c1 = Card("Clip")
         self.length = SliderControl(15, 60, 5, s.clip_seconds, lambda v: f"{v} seconds")
         self.length.valueChanged.connect(lambda v: ctrl.set("clip_seconds", v))
@@ -431,7 +384,8 @@ class ReplayPage(Page):
         self.rate = SliderControl(5, 150, 5, s.bitrate_mbps, lambda v: f"{v} Mbps")
         self.rate.valueChanged.connect(lambda v: ctrl.set("bitrate_mbps", v))
         self.rate_row = c2.add_row("Bitrate", "", self.rate)
-        self.fps = make_combo([("30 fps", 30), ("60 fps", 60), ("120 fps", 120), ("144 fps", 144)], s.fps)
+        self.fps = make_combo([("30 fps", 30), ("60 fps", 60), ("120 fps", 120), ("144 fps", 144),
+                               ("240 fps", 240)], s.fps)
         self.fps.currentIndexChanged.connect(lambda _i: ctrl.set("fps", self.fps.currentData()))
         c2.add_row("Frame rate", "Higher frame rates need more bitrate to stay sharp", self.fps)
         self.res = make_combo([("Native", "native"), ("1440p", "1440"), ("1080p", "1080"), ("720p", "720")],
@@ -506,6 +460,8 @@ class ReplayPage(Page):
         c5.add_row("Screenshot format", "Screenshots are saved in the same folder as your clips", self.shot_fmt)
         self.v.addWidget(c5)
         self.finish()
+        self._timer = QTimer(self, interval=100)
+        self._timer.timeout.connect(self._refresh_preview)
 
         ctrl.recorder.encoders_detected.connect(self._fill_encoders)
         if ctrl.recorder.encoders is not None:
@@ -544,6 +500,46 @@ class ReplayPage(Page):
 
     def _refresh_capture_note(self, _state):
         self.capture_note.setVisible(self.ctrl.recorder.mode == "recording")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._refresh_preview()
+        self._timer.start()
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def _refresh_preview(self):
+        self._update_elapsed()
+        monitors = self.ctrl.recorder.monitors
+        monitor_index = self.ctrl.settings.monitor
+        screens = QGuiApplication.screens()
+        if not screens or not monitors:
+            self.preview.setText("No display is available for preview.")
+            return
+        index = min(max(monitor_index, 0), min(len(screens), len(monitors)) - 1)
+        pixmap = screens[index].grabWindow(0)
+        if pixmap.isNull():
+            self.preview.setText("Screen preview is unavailable.")
+            return
+        self.preview.setPixmap(pixmap.scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.FastTransformation))
+
+    def _on_state(self, state):
+        recorder = self.ctrl.recorder
+        recording = recorder.mode == "recording"
+        self.status.setText("RECORDING" if recording and state == "on" else
+                            "STARTING" if state == "starting" else
+                            "SAVING" if state == "saving" else
+                            "REPLAY ON" if state == "on" else "READY")
+        self.record_btn.setEnabled(state != "saving")
+        self.record_btn.setText("Stop recording" if recording else "Start recording")
+        self.detail.setText(recorder.pipeline if recording else "Preview of the selected monitor.")
+
+    def _update_elapsed(self):
+        recorder = self.ctrl.recorder
+        elapsed = max(0, int(recorder.buffered_seconds())) if recorder.mode == "recording" else 0
+        self.elapsed.setText(f"{elapsed // 60:02d}:{elapsed % 60:02d}")
 
 
 # =================================================================== Hotkeys
@@ -1041,8 +1037,8 @@ class MainWindow(QMainWindow):
         h.addWidget(side)
         self.stack = QStackedWidget()
         h.addWidget(self.stack, 1)
-        self.pages = [HomePage(ctrl), ReplayPage(ctrl), RecordingPage(ctrl), HotkeysPage(ctrl), SoundPage(ctrl),
-                      OverlayPage(ctrl), ClipsPage(ctrl), GeneralPage(ctrl)]
+        self.pages = [HomePage(ctrl), CapturePage(ctrl), HotkeysPage(ctrl), SoundPage(ctrl), OverlayPage(ctrl),
+                      ClipsPage(ctrl), GeneralPage(ctrl)]
         for p in self.pages:
             self.stack.addWidget(p)
         self.nav[0].setChecked(True)
